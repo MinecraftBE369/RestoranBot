@@ -10,11 +10,11 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.repository import get_categories, get_category, get_dishes, get_dish
-from keybords.inline import categories_kb, dish_card_kb, dish_list_kb
+from keyboards.inline import categories_kb, dish_card_kb, dish_list_kb
 
 logger = logging.getLogger(__name__)
 
-router = Router(name="menu")
+router = Router()
 
 
 async def safe_edit(message: Message, *, text: str = None, photo=None, markup=None):

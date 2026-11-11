@@ -2,10 +2,10 @@ import asyncio
 import logging
 from aiogram import Bot, Dispatcher
 from aiogram.enums import ParseMode
-from aiogram.client.session.aiohttp import AiohttpSession
+# from aiogram.client.session.aiohttp import AiohttpSession
 from aiogram.fsm.storage.memory import MemoryStorage
 from aiogram.client.default import DefaultBotProperties
-from config import BOT_TOKEN, PROXY_URL
+from config import BOT_TOKEN #, PROXY_URL
 
 # === ИМПОРТЫ БД И РОУТЕРОВ ===
 # Импортируем функцию создания таблиц из папки database
@@ -14,9 +14,13 @@ from database import init_db
 from middlewares.registration import DbSessionMiddleware, RegistrationMiddleware
 
 # Импортируем роутеры из папок handlers
-# (убедись, что файлы start.py и promote.py созданы внутри этих папок!)
-from handlers.user.start import router as user_router
-from handlers.admin.promote import router as admin_router
+
+from handlers.admin.promote import router as promote_router
+from handlers.admin.panel import router as admin_panel_router
+from handlers.user.cart import router as cart_router
+from handlers.user.menu import router as menu_router
+from handlers.user.order import router as order_router
+from handlers.user.start import router as start_router
 
 # Настраиваем логирование чтобы видеть в консоли, что происходит в боте
 logging.basicConfig(
@@ -26,8 +30,8 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 # === СОЗДАНИЕ ОБЪЕКТА БОТА С ПРОКСИ ===
-session = AiohttpSession(proxy=PROXY_URL)
-bot = Bot(token=BOT_TOKEN, session=session, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
+# session = AiohttpSession(proxy=PROXY_URL)
+bot = Bot(token=BOT_TOKEN, default=DefaultBotProperties(parse_mode=ParseMode.HTML)) # session=session, 
 
 # === ХРАНИЛИЩЕ FSM ===
 storage = MemoryStorage()
@@ -46,8 +50,12 @@ dp.callback_query.middleware(RegistrationMiddleware())
 
 # === ИНИЦИАЛИЗАЦИЯ РОУТЕРОВ ===
 # Подключаем роутеры к диспетчеру, чтобы бот знал, где искать хендлеры
-dp.include_router(user_router)
-dp.include_router(admin_router)
+dp.include_router(promote_router)
+dp.include_router(admin_panel_router)
+dp.include_router(cart_router)
+dp.include_router(menu_router)
+dp.include_router(order_router)
+dp.include_router(start_router)
 
 # === ГЛАВНАЯ ФУНКЦИЯ ДЛЯ ЗАПУСКА БОТА ===
 async def main():

@@ -13,11 +13,11 @@ from aiogram.types import CallbackQuery, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.repository import get_dish
-from keybords.inline import cart_item_kb, cart_total_kb, dish_card_kb
+from keyboards.inline import cart_item_kb, cart_total_kb, dish_card_kb
 
 logger = logging.getLogger(__name__)
 
-router = Router(name="cart")
+router = Router()
 
 
 # ---------- Работа с корзиной в FSM ----------

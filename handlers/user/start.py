@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from database.models import User
 from database.repository import create_user
 from states.registration import RegistrationState
-from keybords.reply import main_menu_kb, contact_share_kb, remove_kb
+from keyboards.reply import main_menu_kb, contact_share_kb, remove_kb
 from config import ADMINS_IDS
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ def is_admin_tg_id(tg_id: int) -> bool:
 async def show_main_menu(message: Message, user: User):
     """Главное меню клиента или админ-панель — в зависимости от роли."""
     if user.role == "admin" or is_admin_tg_id(user.telegram_id):
-        from keybords.inline import admin_main_kb  # локальный импорт во избежание цикла
+        from keyboards.inline import admin_main_kb  # локальный импорт во избежание цикла
         await message.answer(
             f"👋 Привет, {user.name}!\n"
             f"Ты зарегистрирован как <b>администратор</b>. 🛠\n\n"
