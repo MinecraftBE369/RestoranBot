@@ -24,3 +24,7 @@ class AddCategoryState(StatesGroup):
 # Состояния редактирования блюда админом
 class EditDishState(StatesGroup):
     waiting_for_value = State()  # Ввод нового значения (текст или фото)
+
+class AddCategoryState(StatesGroup):
+    waiting_for_emoji = State()  # <-- ДОБАВЛЕНО
+    waiting_for_name = State()

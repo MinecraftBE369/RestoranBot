@@ -5,21 +5,25 @@ from aiogram.types import ReplyKeyboardMarkup, KeyboardButton, ReplyKeyboardRemo
 
 
 # Главное меню клиента: «🍔 Меню», «🛒 Корзина», «📞 Помощь/Связь»
-def main_menu_kb() -> ReplyKeyboardMarkup:
-    kb = ReplyKeyboardMarkup(
-        keyboard=[
-            [
-                KeyboardButton(text="🍔 Меню"),
-                KeyboardButton(text="🛒 Корзина"),
-            ],
-            [
-                KeyboardButton(text="📞 Помощь/Связь"),
-            ],
+def main_menu_kb(user_role: str = "client") -> ReplyKeyboardMarkup:
+    """Главное меню клиента или админа."""
+    kb_rows = [
+        [
+            KeyboardButton(text="🍔 Меню"),
+            KeyboardButton(text="🛒 Корзина"),
         ],
+        [KeyboardButton(text="📞 Помощь/Связь")],
+    ]
+    
+    # Добавляем кнопку админки, если пользователь — администратор
+    if user_role == "admin":
+        kb_rows.insert(0, [KeyboardButton(text="🛠 Админ-панель")])
+        
+    return ReplyKeyboardMarkup(
+        keyboard=kb_rows,
         resize_keyboard=True,
         input_field_placeholder="Выбери раздел...",
     )
-    return kb
 
 
 # Кнопка «Отмена» для шагов оформления заказа / добавления блюд
