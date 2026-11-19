@@ -3,6 +3,7 @@ from aiogram import Bot, F, Router
 from aiogram.fsm.context import FSMContext
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from config import ADMINS_IDS
 from database.models import User
 from database.repository import create_order, get_dish
@@ -15,6 +16,7 @@ logger = logging.getLogger(__name__)
 router = Router(name="order")
 
 async def notify_admins(bot: Bot, order, user: User, items_lines: list[str]) -> int:
+    """Отправляет каждому админу уведомление о новом заказе."""
     text = (
         f"🔔 <b>НОВЫЙ ЗАКАЗ №{order.id}</b>\n"
         f"👤 Клиент: {user.name} (тел.: {user.phone})\n"
@@ -41,6 +43,8 @@ async def cb_start_order(callback: CallbackQuery, state: FSMContext):
     if not cart:
         await callback.answer("Корзина пуста!", show_alert=True)
         return
+    
+    # Сохраняем корзину в FSM, чтобы не потерять на следующих шагах
     await state.update_data(cart=cart)
     await state.set_state(OrderState.waiting_for_address)
     await callback.message.answer(
@@ -63,15 +67,80 @@ async def get_address(message: Message, state: FSMContext):
         return
     await state.update_data(address=address)
     await state.set_state(OrderState.waiting_for_payment)
-    await message.answer(f"📍 Запомнил: <i>{address}</i>\n💳 Выбери способ оплаты:", reply_markup=payment_kb())
+    await message.answer(
+        f"📍 Запомнил: <i>{address}</i>\n💳 Выбери способ оплаты:", 
+        reply_markup=payment_kb()
+    )
 
+# === ИСПРАВЛЕНИЕ: Добавлены session, user, bot для мгновенного создания заказа ===
 @router.callback_query(OrderState.waiting_for_payment, F.data.startswith("order:pay:"))
-async def choose_payment(callback: CallbackQuery, state: FSMContext):
+async def choose_payment(callback: CallbackQuery, state: FSMContext, session: AsyncSession, user: User, bot: Bot):
     pay_value = callback.data.split(":")[-1]
     pay_label = PAYMENT_LABELS.get(pay_value)
+    
     if pay_label is None:
         await callback.answer("Неизвестный способ оплаты", show_alert=True)
         return
+
+    # === МГНОВЕННОЕ ОФОРМЛЕНИЕ ДЛЯ НАЛИЧНЫХ ===
+    if pay_value == "cash":
+        data = await state.get_data()
+        cart = data.get("cart", {})
+        if not cart:
+            await state.set_state(None)
+            await callback.answer("Корзина пуста 😔", show_alert=True)
+            return
+        
+        items = []
+        items_lines = []
+        total = 0.0
+        for key, item in cart.items():
+            dish = await get_dish(session, int(key))
+            if dish is None or not dish.is_active:
+                await state.set_state(None)
+                await callback.message.answer(f"😔 Блюдо «{item['name']}» больше недоступно. Обнови корзину.")
+                await callback.answer("Есть недоступное блюдо", show_alert=True)
+                return
+            qty = item["qty"]
+            items.append((dish.id, qty, dish.price))
+            items_lines.append(f"• {dish.name} — {qty} шт. × {dish.price:.2f} ₽ = {qty * dish.price:.2f} ₽")
+            total += qty * dish.price
+        
+        order = await create_order(
+            session=session, user_pk=user.id, total_sum=round(total, 2),
+            address=data["address"], payment_method=pay_label, items=items,
+        )
+        logger.info("Создан заказ №%s пользователем %s на сумму %.2f ₽", order.id, user.telegram_id, order.total_sum)
+        
+        await save_cart(state, {})
+        await state.set_state(None)
+        
+        delivered = await notify_admins(bot, order, user, items_lines)
+        
+        try:
+            await callback.message.edit_reply_markup(reply_markup=None)
+        except Exception:
+            pass
+            
+        if delivered == 0:
+            await callback.message.answer(
+                f"✅ Заказ №{order.id} сохранён в базе, но администраторы "
+                f"не получили уведомление. Свяжись с персоналом напрямую.",
+                reply_markup=main_menu_kb()
+            )
+        else:
+            await callback.message.answer(
+                f"✅ Заказ №{order.id} принят!\n"
+                f"💰 Сумма: {order.total_sum:.2f} ₽\n"
+                f"📍 {order.address}\n"
+                f"💳 {pay_label}\n"
+                f"Скоро свяжемся с тобой для подтверждения 🍕",
+                reply_markup=main_menu_kb(),
+            )
+        await callback.answer("Заказ оформлен!")
+        return  # Прерываем выполнение, чтобы не показывать экран подтверждения
+
+    # === ДЛЯ ОСТАЛЬНЫХ СПОСОБОВ ОПЛАТЫ (Карта, Онлайн) ===
     await state.update_data(payment=pay_label)
     await state.set_state(OrderState.waiting_for_confirm)
     
@@ -133,7 +202,11 @@ async def confirm_order(callback: CallbackQuery, state: FSMContext, session: Asy
     
     delivered = await notify_admins(bot, order, user, items_lines)
     
-    await callback.message.edit_reply_markup(reply_markup=None)
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+        
     if delivered == 0:
         await callback.message.answer(
             f"✅ Заказ №{order.id} сохранён в базе, но администраторы "

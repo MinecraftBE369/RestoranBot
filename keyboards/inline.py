@@ -59,16 +59,30 @@ def cart_total_kb(total_count: int) -> InlineKeyboardMarkup:
     rows.append([InlineKeyboardButton(text="🍔 В меню", callback_data="menu:show")])
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
-PAYMENT_VARIANTS = [("💵 Наличные", "cash"), ("💳 Карта при получении", "card"), ("🌐 Онлайн", "online")]
-PAYMENT_LABELS = dict(PAYMENT_VARIANTS)
+# ---------- КЛИЕНТ: ОФОРМЛЕНИЕ ----------
+PAYMENT_VARIANTS = [
+    ("💵 Наличные", "cash"),
+    ("💳 Карта при получении", "card"),
+    ("🌐 Онлайн", "online"),
+]
+
+# ИСПРАВЛЕНИЕ: Явно задаем словарь, где ключ — это значение из callback (cash), 
+# а значение — это текст для отображения клиенту.
+PAYMENT_LABELS = {
+    "cash": "💵 Наличные",
+    "card": "💳 Карта при получении",
+    "online": "🌐 Онлайн",
+}
 
 def payment_kb() -> InlineKeyboardMarkup:
+    """Выбор способа оплаты."""
     return InlineKeyboardMarkup(inline_keyboard=[
         [InlineKeyboardButton(text=text, callback_data=f"order:pay:{value}")]
         for text, value in PAYMENT_VARIANTS
     ])
 
 def confirm_order_kb() -> InlineKeyboardMarkup:
+    """Финальное подтверждение заказа."""
     return InlineKeyboardMarkup(inline_keyboard=[
         [
             InlineKeyboardButton(text="✅ Подтвердить заказ", callback_data="order:confirm"),
